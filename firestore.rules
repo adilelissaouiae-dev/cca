@@ -1,0 +1,472 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTrackerCode(code) {
+      return code is string &&
+        code.size() > 0 &&
+        code.size() <= 40 &&
+        code.matches('^ACA-2026-[0-9]{4,6}$');
+    }
+
+    function isSafeImageUrl(url, maxLen) {
+      return url is string &&
+        url.size() > 0 &&
+        url.size() <= maxLen &&
+        !url.matches('^//.*') &&
+        url.matches('^(https?://[^\\s]+|/[^/].*|data:image/(jpeg|jpg|png|webp|gif|JPEG|JPG|PNG|WEBP|GIF);base64,[A-Za-z0-9+/=]+)$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email.lower() == 'adil.elissaoui.ae@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'role', 'createdAt']) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$') &&
+        data.role == 'admin' &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll([
+          'id', 'competition', 'round', 'date', 'time', 'stadium',
+          'homeTeam', 'awayTeam', 'status', 'isHomeGame', 'referee', 'events'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'competition', 'round', 'date', 'time', 'stadium',
+          'homeTeam', 'awayTeam', 'homeScore', 'awayScore',
+          'status', 'isHomeGame', 'referee', 'attendance', 'ageGroup', 'matchType', 'events', 'sortOrder'
+        ]) &&
+        isValidId(data.id) &&
+        data.competition is string && data.competition.size() > 0 && data.competition.size() <= 120 &&
+        data.round is string && data.round.size() > 0 && data.round.size() <= 80 &&
+        data.date is string && data.date.size() > 0 && data.date.size() <= 80 &&
+        data.time is string && data.time.size() > 0 && data.time.size() <= 30 &&
+        data.stadium is string && data.stadium.size() > 0 && data.stadium.size() <= 120 &&
+        data.homeTeam is string && data.homeTeam.size() > 0 && data.homeTeam.size() <= 100 &&
+        data.awayTeam is string && data.awayTeam.size() > 0 && data.awayTeam.size() <= 100 &&
+        data.status in ['upcoming', 'finished'] &&
+        data.isHomeGame is bool &&
+        data.referee is string && data.referee.size() > 0 && data.referee.size() <= 100 &&
+        data.events is list && data.events.size() <= 30 &&
+        (data.events.size() == 0 || data.events[0] is map) &&
+        (!('homeScore' in data) || (data.homeScore is number && data.homeScore >= 0 && data.homeScore <= 99)) &&
+        (!('awayScore' in data) || (data.awayScore is number && data.awayScore >= 0 && data.awayScore <= 99)) &&
+        (!('attendance' in data) || (data.attendance is string && data.attendance.size() <= 40)) &&
+        (!('ageGroup' in data) || (data.ageGroup is string && data.ageGroup.size() <= 80)) &&
+        (!('matchType' in data) || (data.matchType in ['رسمية', 'ودية'])) &&
+        (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000));
+    }
+
+    function isValidStanding(data) {
+      return data.keys().hasAll([
+          'rank', 'team', 'played', 'won', 'drawn', 'lost', 'goalsFor', 'goalsAgainst', 'points'
+        ]) &&
+        data.keys().hasOnly([
+          'rank', 'team', 'played', 'won', 'drawn', 'lost', 'goalsFor', 'goalsAgainst', 'points', 'isOurClub'
+        ]) &&
+        data.rank is number && data.rank >= 1 && data.rank <= 50 &&
+        data.team is string && data.team.size() >= 2 && data.team.size() <= 100 &&
+        data.played is number && data.played >= 0 && data.played <= 100 &&
+        data.won is number && data.won >= 0 && data.won <= 100 &&
+        data.drawn is number && data.drawn >= 0 && data.drawn <= 100 &&
+        data.lost is number && data.lost >= 0 && data.lost <= 100 &&
+        data.goalsFor is number && data.goalsFor >= 0 && data.goalsFor <= 500 &&
+        data.goalsAgainst is number && data.goalsAgainst >= 0 && data.goalsAgainst <= 500 &&
+        data.points is number && data.points >= 0 && data.points <= 500 &&
+        (!('isOurClub' in data) || data.isOurClub is bool);
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'position', 'roleLabel',
+          'preferredFoot', 'appearances', 'goals', 'assists', 'bio'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'number', 'name', 'position', 'roleLabel', 'age',
+          'preferredFoot', 'appearances', 'goals', 'assists', 'cleanSheets',
+          'bio', 'portrait', 'isCaptain', 'pitchCoords'
+        ]) &&
+        isValidId(data.id) &&
+        (!('number' in data) || (data.number is number && data.number >= 1 && data.number <= 99)) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.position in ['حارس مرمى', 'مدافع', 'وسط ميدان', 'مهاجم'] &&
+        data.roleLabel is string && data.roleLabel.size() > 0 && data.roleLabel.size() <= 80 &&
+        (!('age' in data) || (data.age is number && data.age >= 14 && data.age <= 60)) &&
+        data.preferredFoot in ['اليمنى', 'اليسرى', 'القدمان'] &&
+        data.appearances is number && data.appearances >= 0 && data.appearances <= 500 &&
+        data.goals is number && data.goals >= 0 && data.goals <= 500 &&
+        data.assists is number && data.assists >= 0 && data.assists <= 500 &&
+        data.bio is string && data.bio.size() > 0 && data.bio.size() <= 500 &&
+        (!('cleanSheets' in data) || (data.cleanSheets is number && data.cleanSheets >= 0 && data.cleanSheets <= 500)) &&
+        (!('portrait' in data) || isSafeImageUrl(data.portrait, 150000)) &&
+        (!('isCaptain' in data) || data.isCaptain is bool) &&
+        (!('pitchCoords' in data) || (
+          data.pitchCoords is map &&
+          data.pitchCoords.keys().hasAll(['x', 'y']) &&
+          data.pitchCoords.keys().hasOnly(['x', 'y']) &&
+          data.pitchCoords.x is number && data.pitchCoords.x >= 0 && data.pitchCoords.x <= 100 &&
+          data.pitchCoords.y is number && data.pitchCoords.y >= 0 && data.pitchCoords.y <= 100
+        ));
+    }
+
+    function isValidAgeGroup(data) {
+      return data.keys().hasAll([
+          'id', 'label', 'shortLabel', 'ageRange', 'competition', 'coach',
+          'coachRole', 'schedule', 'standingNote', 'nextFixture', 'lastResult', 'summary', 'talents'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'label', 'shortLabel', 'ageRange', 'competition', 'coach',
+          'coachRole', 'schedule', 'standingNote', 'nextFixture', 'lastResult', 'summary', 'talents', 'sortOrder'
+        ]) &&
+        isValidId(data.id) &&
+        data.label is string && data.label.size() > 0 && data.label.size() <= 100 &&
+        data.shortLabel is string && data.shortLabel.size() > 0 && data.shortLabel.size() <= 60 &&
+        data.ageRange is string && data.ageRange.size() > 0 && data.ageRange.size() <= 60 &&
+        data.competition is string && data.competition.size() > 0 && data.competition.size() <= 120 &&
+        data.coach is string && data.coach.size() > 0 && data.coach.size() <= 100 &&
+        data.coachRole is string && data.coachRole.size() > 0 && data.coachRole.size() <= 80 &&
+        data.schedule is string && data.schedule.size() > 0 && data.schedule.size() <= 160 &&
+        data.standingNote is string && data.standingNote.size() > 0 && data.standingNote.size() <= 160 &&
+        data.nextFixture is string && data.nextFixture.size() > 0 && data.nextFixture.size() <= 160 &&
+        data.lastResult is string && data.lastResult.size() > 0 && data.lastResult.size() <= 160 &&
+        data.summary is string && data.summary.size() > 0 && data.summary.size() <= 500 &&
+        data.talents is list && data.talents.size() <= 40 &&
+        (data.talents.size() == 0 || data.talents[0] is map) &&
+        (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 100));
+    }
+
+    function isValidNews(data) {
+      return data.keys().hasAll(['id', 'category', 'date', 'readTime', 'title', 'excerpt', 'body']) &&
+        data.keys().hasOnly(['id', 'category', 'date', 'readTime', 'title', 'excerpt', 'body', 'image', 'images', 'featured', 'sortOrder']) &&
+        isValidId(data.id) &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 80 &&
+        data.date is string && data.date.size() > 0 && data.date.size() <= 60 &&
+        data.readTime is string && data.readTime.size() > 0 && data.readTime.size() <= 60 &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 200 &&
+        data.excerpt is string && data.excerpt.size() >= 3 && data.excerpt.size() <= 600 &&
+        data.body is list && data.body.size() >= 1 && data.body.size() <= 30 &&
+        data.body[0] is string && data.body[0].size() <= 2000 &&
+        (!('image' in data) || isSafeImageUrl(data.image, 500000)) &&
+        (!('images' in data) || (
+          data.images is list &&
+          data.images.size() <= 10 &&
+          (data.images.size() == 0 || isSafeImageUrl(data.images[0], 500000))
+        )) &&
+        (!('featured' in data) || data.featured is bool) &&
+        (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000));
+    }
+
+    function isValidGalleryPhoto(data) {
+      return data.keys().hasAll([
+          'id', 'title', 'category', 'date', 'location', 'image', 'description', 'tags'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'title', 'category', 'date', 'location', 'image', 'description', 'tags', 'sortOrder'
+        ]) &&
+        isValidId(data.id) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.category in ['المباريات الرسمية', 'الحصص التدريبية', 'مدرسة النادي والناشئين', 'أجواء الملعب والجماهير'] &&
+        data.date is string && data.date.size() > 0 && data.date.size() <= 60 &&
+        data.location is string && data.location.size() > 0 && data.location.size() <= 120 &&
+        isSafeImageUrl(data.image, 500000) &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.tags is list && data.tags.size() <= 20 &&
+        (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 60)) &&
+        (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000));
+    }
+
+    function isValidPersonality(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'role', 'category', 'era', 'highlights', 'bio', 'badge'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'name', 'role', 'category', 'era', 'highlights', 'bio', 'portrait', 'badge', 'sortOrder'
+        ]) &&
+        isValidId(data.id) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.role is string && data.role.size() >= 2 && data.role.size() <= 120 &&
+        data.category in ['الرؤساء التاريخيون', 'أساطير العصر الذهبي', 'النجوم القدامى', 'المدربون التاريخيون', 'أطر المدرسة الرياضية'] &&
+        data.era is string && data.era.size() > 0 && data.era.size() <= 80 &&
+        data.highlights is list && data.highlights.size() >= 1 && data.highlights.size() <= 10 &&
+        data.highlights[0] is string && data.highlights[0].size() > 0 && data.highlights[0].size() <= 120 &&
+        data.bio is string && data.bio.size() > 0 && data.bio.size() <= 1000 &&
+        data.badge is string && data.badge.size() > 0 && data.badge.size() <= 60 &&
+        (!('portrait' in data) || isSafeImageUrl(data.portrait, 200000)) &&
+        (!('sortOrder' in data) || (data.sortOrder is number && data.sortOrder >= 0 && data.sortOrder <= 10000));
+    }
+
+    function isValidClubSetting(data) {
+      return data.keys().hasAll(['id', 'logoUrl', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'logoUrl', 'updatedAt']) &&
+        data.id == 'watermark' &&
+        isSafeImageUrl(data.logoUrl, 200000) &&
+        data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 60;
+    }
+
+    function isValidRegistration(data) {
+      return data.keys().hasAll([
+          'id', 'referenceCode', 'playerName', 'guardianName', 'phone',
+          'category', 'preferredPosition', 'submittedAt', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'referenceCode', 'playerName', 'guardianName', 'phone',
+          'category', 'preferredPosition', 'birthYear', 'notes',
+          'trialDate', 'adminNote', 'applicantUid', 'verificationHash',
+          'submittedAt', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        isValidTrackerCode(data.referenceCode) &&
+        data.playerName is string && data.playerName.size() >= 3 && data.playerName.size() <= 100 &&
+        data.guardianName is string && data.guardianName.size() >= 3 && data.guardianName.size() <= 100 &&
+        data.phone is string && data.phone.size() >= 8 && data.phone.size() <= 30 &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
+        data.preferredPosition in ['حارس مرمى', 'مدافع', 'وسط ميدان', 'مهاجم'] &&
+        (!('birthYear' in data) || (data.birthYear is string && data.birthYear.size() <= 10)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 400)) &&
+        (!('trialDate' in data) || (data.trialDate is string && data.trialDate.size() <= 120)) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+        (!('applicantUid' in data) || isValidId(data.applicantUid)) &&
+        (!('verificationHash' in data) || (data.verificationHash is string && data.verificationHash.size() == 64 && data.verificationHash.matches('^[a-f0-9]{64}$'))) &&
+        data.submittedAt is string && data.submittedAt.size() > 0 && data.submittedAt.size() <= 60 &&
+        data.status in ['قيد المراجعة', 'مقبول', 'مؤجل'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRegistrationTracker(data) {
+      return data.keys().hasAll([
+          'referenceCode', 'registrationId', 'category', 'preferredPosition',
+          'submittedAt', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'referenceCode', 'registrationId', 'category', 'preferredPosition',
+          'birthYear', 'submittedAt', 'status', 'trialDate', 'adminNote',
+          'verificationHash', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidTrackerCode(data.referenceCode) &&
+        isValidId(data.registrationId) &&
+        data.category is string && data.category.size() > 0 && data.category.size() <= 100 &&
+        data.preferredPosition in ['حارس مرمى', 'مدافع', 'وسط ميدان', 'مهاجم'] &&
+        (!('birthYear' in data) || (data.birthYear is string && data.birthYear.size() <= 10)) &&
+        data.submittedAt is string && data.submittedAt.size() > 0 && data.submittedAt.size() <= 60 &&
+        data.status in ['قيد المراجعة', 'مقبول', 'مؤجل'] &&
+        (!('trialDate' in data) || (data.trialDate is string && data.trialDate.size() <= 120)) &&
+        (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 300)) &&
+        (!('verificationHash' in data) || (data.verificationHash is string && data.verificationHash.size() == 64 && data.verificationHash.matches('^[a-f0-9]{64}$'))) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+          'id', 'referenceCode', 'fullName', 'contactInfo', 'subject',
+          'message', 'submittedAt', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'referenceCode', 'fullName', 'contactInfo', 'subject',
+          'message', 'submittedAt', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.referenceCode is string && data.referenceCode.size() > 0 && data.referenceCode.size() <= 40 &&
+        data.referenceCode.matches('^MSG-[0-9]{6}$') &&
+        data.fullName is string && data.fullName.size() >= 3 && data.fullName.size() <= 100 &&
+        data.contactInfo is string && data.contactInfo.size() >= 6 && data.contactInfo.size() <= 120 &&
+        data.subject is string && data.subject.size() > 0 && data.subject.size() <= 140 &&
+        data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+        data.submittedAt is string && data.submittedAt.size() > 0 && data.submittedAt.size() <= 60 &&
+        data.status in ['جديد', 'تمت المعالجة'] &&
+        data.createdAt is timestamp;
+    }
+
+    // Connection check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+
+    // Admin registry
+    match /admins/{uid} {
+      allow get: if isSignedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidId(uid) &&
+        isValidAdmin(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(uid) &&
+        isValidAdmin(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isBootstrappedAdmin() && isValidId(uid);
+    }
+
+    // Public club catalog collections (admin-only writes)
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(matchId) && isValidMatch(incoming()) && incoming().id == matchId;
+      allow update: if isAdmin() && isValidId(matchId) && isValidMatch(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(matchId);
+    }
+
+    match /standings/{standingId} {
+      allow get: if isValidId(standingId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(standingId) && isValidStanding(incoming());
+      allow update: if isAdmin() && isValidId(standingId) && isValidStanding(incoming());
+      allow delete: if isAdmin() && isValidId(standingId);
+    }
+
+    match /players/{playerId} {
+      allow get: if isValidId(playerId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(playerId) && isValidPlayer(incoming()) && incoming().id == playerId;
+      allow update: if isAdmin() && isValidId(playerId) && isValidPlayer(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(playerId);
+    }
+
+    match /ageGroups/{groupId} {
+      allow get: if isValidId(groupId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(groupId) && isValidAgeGroup(incoming()) && incoming().id == groupId;
+      allow update: if isAdmin() && isValidId(groupId) && isValidAgeGroup(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(groupId);
+    }
+
+    match /news/{articleId} {
+      allow get: if isValidId(articleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(articleId) && isValidNews(incoming()) && incoming().id == articleId;
+      allow update: if isAdmin() && isValidId(articleId) && isValidNews(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    match /gallery/{photoId} {
+      allow get: if isValidId(photoId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(photoId) && isValidGalleryPhoto(incoming()) && incoming().id == photoId;
+      allow update: if isAdmin() && isValidId(photoId) && isValidGalleryPhoto(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(photoId);
+    }
+
+    match /personalities/{personalityId} {
+      allow get: if isValidId(personalityId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(personalityId) && isValidPersonality(incoming()) && incoming().id == personalityId;
+      allow update: if isAdmin() && isValidId(personalityId) && isValidPersonality(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && isValidId(personalityId);
+    }
+
+    match /settings/{settingId} {
+      allow get: if settingId == 'watermark';
+      allow create: if isAdmin() && isValidId(settingId) && settingId == 'watermark' && isValidClubSetting(incoming()) && incoming().id == settingId;
+      allow update: if isAdmin() && isValidId(settingId) && settingId == 'watermark' && isValidClubSetting(incoming()) && incoming().id == existing().id;
+      allow delete: if isAdmin() && settingId == 'watermark';
+    }
+
+    // Private PII collections: public create only, strict owner-uid or admin read, admin-only update/delete
+    match /registrations/{regId} {
+      allow get: if isValidId(regId) && (
+        isAdmin() ||
+        (isVerifiedUser() && resource != null && 'applicantUid' in existing() && existing().applicantUid == request.auth.uid)
+      );
+      allow list: if isAdmin() ||
+        (isVerifiedUser() && 'applicantUid' in resource.data && resource.data.applicantUid == request.auth.uid);
+      allow create: if isValidId(regId) &&
+        isValidRegistration(incoming()) &&
+        incoming().id == regId &&
+        incoming().status == 'قيد المراجعة' &&
+        !('trialDate' in incoming()) &&
+        !('adminNote' in incoming()) &&
+        (!('applicantUid' in incoming()) || (isVerifiedUser() && incoming().applicantUid == request.auth.uid)) &&
+        incoming().createdAt == request.time &&
+        existsAfter(/databases/$(database)/documents/registrationTrackers/$(incoming().referenceCode));
+      allow update: if isAdmin() &&
+        isValidId(regId) &&
+        isValidRegistration(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        (!('applicantUid' in existing()) ? !('applicantUid' in incoming()) : incoming().applicantUid == existing().applicantUid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trialDate', 'adminNote']);
+      allow delete: if isAdmin() && isValidId(regId);
+    }
+
+    // Zero-PII status tracker keyed by referenceCode (single-document get only; no public list)
+    match /registrationTrackers/{trackerCode} {
+      allow get: if isValidTrackerCode(trackerCode);
+      allow list: if isAdmin();
+      allow create: if isValidTrackerCode(trackerCode) &&
+        isValidRegistrationTracker(incoming()) &&
+        incoming().referenceCode == trackerCode &&
+        incoming().createdAt == request.time && (
+          isAdmin() || (
+            incoming().status == 'قيد المراجعة' &&
+            !('trialDate' in incoming()) &&
+            !('adminNote' in incoming()) &&
+            existsAfter(/databases/$(database)/documents/registrations/$(incoming().registrationId))
+          )
+        );
+      allow update: if isAdmin() &&
+        isValidTrackerCode(trackerCode) &&
+        isValidRegistrationTracker(incoming()) &&
+        incoming().referenceCode == existing().referenceCode &&
+        incoming().registrationId == existing().registrationId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trialDate', 'adminNote', 'updatedAt']) &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time);
+      allow delete: if isAdmin() && isValidTrackerCode(trackerCode);
+    }
+
+    match /messages/{msgId} {
+      allow get: if isAdmin() && isValidId(msgId);
+      allow list: if isAdmin();
+      allow create: if isValidId(msgId) &&
+        isValidMessage(incoming()) &&
+        incoming().id == msgId &&
+        incoming().status == 'جديد' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(msgId) &&
+        isValidMessage(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(msgId);
+    }
+  }
+}

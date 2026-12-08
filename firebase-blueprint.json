@@ -1,0 +1,280 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized club administrator record.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160, "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$" },
+        "role": { "type": "string", "enum": ["admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "role", "createdAt"]
+    },
+    "MatchItem": {
+      "title": "MatchItem",
+      "description": "Club match schedule or result.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "competition": { "type": "string", "maxLength": 120 },
+        "round": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 80 },
+        "time": { "type": "string", "maxLength": 30 },
+        "stadium": { "type": "string", "maxLength": 120 },
+        "homeTeam": { "type": "string", "maxLength": 100 },
+        "awayTeam": { "type": "string", "maxLength": 100 },
+        "homeScore": { "type": "number" },
+        "awayScore": { "type": "number" },
+        "status": { "type": "string", "enum": ["upcoming", "finished"] },
+        "isHomeGame": { "type": "boolean" },
+        "referee": { "type": "string", "maxLength": 100 },
+        "attendance": { "type": "string", "maxLength": 40 },
+        "ageGroup": { "type": "string", "maxLength": 80 },
+        "matchType": { "type": "string", "enum": ["رسمية", "ودية"] },
+        "events": { "type": "array" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "competition", "round", "date", "time", "stadium", "homeTeam", "awayTeam", "status", "isHomeGame", "referee"]
+    },
+    "StandingRow": {
+      "title": "StandingRow",
+      "description": "League standings entry.",
+      "type": "object",
+      "properties": {
+        "rank": { "type": "number" },
+        "team": { "type": "string", "maxLength": 100 },
+        "played": { "type": "number" },
+        "won": { "type": "number" },
+        "drawn": { "type": "number" },
+        "lost": { "type": "number" },
+        "goalsFor": { "type": "number" },
+        "goalsAgainst": { "type": "number" },
+        "points": { "type": "number" },
+        "isOurClub": { "type": "boolean" }
+      },
+      "required": ["rank", "team", "played", "won", "drawn", "lost", "goalsFor", "goalsAgainst", "points"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Senior squad player profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "number": { "type": "number" },
+        "name": { "type": "string", "maxLength": 100 },
+        "position": { "type": "string", "enum": ["حارس مرمى", "مدافع", "وسط ميدان", "مهاجم"] },
+        "roleLabel": { "type": "string", "maxLength": 80 },
+        "age": { "type": "number" },
+        "preferredFoot": { "type": "string", "enum": ["اليمنى", "اليسرى", "القدمان"] },
+        "appearances": { "type": "number" },
+        "goals": { "type": "number" },
+        "assists": { "type": "number" },
+        "cleanSheets": { "type": "number" },
+        "bio": { "type": "string", "maxLength": 500 },
+        "portrait": { "type": "string", "maxLength": 150000 },
+        "isCaptain": { "type": "boolean" },
+        "pitchCoords": { "type": "object" }
+      },
+      "required": ["id", "name", "position", "roleLabel", "preferredFoot", "appearances", "goals", "assists", "bio"]
+    },
+    "AgeGroupInfo": {
+      "title": "AgeGroupInfo",
+      "description": "Club age category details and youth roster.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "maxLength": 100 },
+        "shortLabel": { "type": "string", "maxLength": 60 },
+        "ageRange": { "type": "string", "maxLength": 60 },
+        "competition": { "type": "string", "maxLength": 120 },
+        "coach": { "type": "string", "maxLength": 100 },
+        "coachRole": { "type": "string", "maxLength": 80 },
+        "schedule": { "type": "string", "maxLength": 160 },
+        "standingNote": { "type": "string", "maxLength": 160 },
+        "nextFixture": { "type": "string", "maxLength": 160 },
+        "lastResult": { "type": "string", "maxLength": 160 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "talents": { "type": "array" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "label", "shortLabel", "ageRange", "competition", "coach", "coachRole", "schedule", "standingNote", "nextFixture", "lastResult", "summary", "talents"]
+    },
+    "NewsArticle": {
+      "title": "NewsArticle",
+      "description": "Club news or official statement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 60 },
+        "readTime": { "type": "string", "maxLength": 60 },
+        "title": { "type": "string", "maxLength": 200 },
+        "excerpt": { "type": "string", "maxLength": 600 },
+        "body": { "type": "array" },
+        "image": { "type": "string", "maxLength": 500000 },
+        "images": { "type": "array" },
+        "featured": { "type": "boolean" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "category", "date", "readTime", "title", "excerpt", "body"]
+    },
+    "SchoolRegistration": {
+      "title": "SchoolRegistration",
+      "description": "Private club school registration application.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceCode": { "type": "string", "maxLength": 40, "pattern": "^ACA-2026-[0-9]{4,6}$" },
+        "playerName": { "type": "string", "maxLength": 100 },
+        "guardianName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "category": { "type": "string", "maxLength": 100 },
+        "preferredPosition": { "type": "string", "enum": ["حارس مرمى", "مدافع", "وسط ميدان", "مهاجم"] },
+        "birthYear": { "type": "string", "maxLength": 10 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "trialDate": { "type": "string", "maxLength": 120 },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "applicantUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "verificationHash": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "submittedAt": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["قيد المراجعة", "مقبول", "مؤجل"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceCode", "playerName", "guardianName", "phone", "category", "preferredPosition", "submittedAt", "status", "createdAt"]
+    },
+    "RegistrationTracker": {
+      "title": "RegistrationTracker",
+      "description": "Non-PII public status tracker for academy applicants keyed by reference code.",
+      "type": "object",
+      "properties": {
+        "referenceCode": { "type": "string", "maxLength": 40, "pattern": "^ACA-2026-[0-9]{4,6}$" },
+        "registrationId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "maxLength": 100 },
+        "preferredPosition": { "type": "string", "enum": ["حارس مرمى", "مدافع", "وسط ميدان", "مهاجم"] },
+        "birthYear": { "type": "string", "maxLength": 10 },
+        "submittedAt": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["قيد المراجعة", "مقبول", "مؤجل"] },
+        "trialDate": { "type": "string", "maxLength": 120 },
+        "adminNote": { "type": "string", "maxLength": 300 },
+        "verificationHash": { "type": "string", "maxLength": 64, "pattern": "^[a-f0-9]{64}$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referenceCode", "registrationId", "category", "preferredPosition", "submittedAt", "status", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private club contact inquiry message.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "referenceCode": { "type": "string", "maxLength": 40, "pattern": "^MSG-[0-9]{6}$" },
+        "fullName": { "type": "string", "maxLength": 100 },
+        "contactInfo": { "type": "string", "maxLength": 120 },
+        "subject": { "type": "string", "maxLength": 140 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "submittedAt": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "enum": ["جديد", "تمت المعالجة"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "referenceCode", "fullName", "contactInfo", "subject", "message", "submittedAt", "status", "createdAt"]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Club photo in the photo gallery.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "enum": ["المباريات الرسمية", "الحصص التدريبية", "مدرسة النادي والناشئين", "أجواء الملعب والجماهير"] },
+        "date": { "type": "string", "maxLength": 60 },
+        "location": { "type": "string", "maxLength": 120 },
+        "image": { "type": "string", "maxLength": 500000 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "tags": { "type": "array" },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "title", "category", "date", "location", "image", "description", "tags"]
+    },
+    "ClubPersonality": {
+      "title": "ClubPersonality",
+      "description": "Historical club personality, former president, coach, or legend.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "enum": ["الرؤساء التاريخيون", "أساطير العصر الذهبي", "النجوم القدامى", "المدربون التاريخيون", "أطر المدرسة الرياضية"] },
+        "era": { "type": "string", "maxLength": 80 },
+        "highlights": { "type": "array" },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "portrait": { "type": "string", "maxLength": 200000 },
+        "badge": { "type": "string", "maxLength": 60 },
+        "sortOrder": { "type": "number" }
+      },
+      "required": ["id", "name", "role", "category", "era", "highlights", "bio", "badge"]
+    },
+    "ClubSetting": {
+      "title": "ClubSetting",
+      "description": "Public club configuration document such as watermark protection logo.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64, "pattern": "^watermark$" },
+        "logoUrl": { "type": "string", "maxLength": 200000 },
+        "updatedAt": { "type": "string", "maxLength": 60 }
+      },
+      "required": ["id", "logoUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized club administrator accounts."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchItem" },
+      "description": "Public match fixtures and results, writable only by admin."
+    },
+    "/standings/{standingId}": {
+      "schema": { "$ref": "#/entities/StandingRow" },
+      "description": "Public league standings rows, writable only by admin."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Public senior squad players, writable only by admin."
+    },
+    "/ageGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/AgeGroupInfo" },
+      "description": "Public youth categories and talents, writable only by admin."
+    },
+    "/news/{articleId}": {
+      "schema": { "$ref": "#/entities/NewsArticle" },
+      "description": "Public club news articles, writable only by admin."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Public club gallery photos, writable only by admin."
+    },
+    "/personalities/{personalityId}": {
+      "schema": { "$ref": "#/entities/ClubPersonality" },
+      "description": "Public team personalities and legends portal, writable only by admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ClubSetting" },
+      "description": "Club watermark protection settings (document 'watermark' publicly readable, admin-only write)."
+    },
+    "/registrations/{regId}": {
+      "schema": { "$ref": "#/entities/SchoolRegistration" },
+      "description": "Club school registration submissions (PII protected: public create, owner uid or admin read, admin update/delete)."
+    },
+    "/registrationTrackers/{trackerCode}": {
+      "schema": { "$ref": "#/entities/RegistrationTracker" },
+      "description": "Zero-PII academy registration status lookup document keyed by referenceCode (single-doc get only; no public list)."
+    },
+    "/messages/{msgId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Club contact messages (PII protected: public create, admin read/update/delete)."
+    }
+  }
+}

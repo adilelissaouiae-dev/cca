@@ -1,0 +1,6 @@
+{
+  "name": "نادي الشباب الأصيلي لكرة القدم",
+  "description": "المنصة الرسمية لنادي الشباب الأصيلي لكرة القدم — جدول المباريات، الترتيب، الفئات السنية، أخبار النادي، والتسجيل في مدرسة النادي.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
